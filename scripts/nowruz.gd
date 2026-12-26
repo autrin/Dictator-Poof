@@ -5,6 +5,7 @@ const Person := preload("res://scripts/person_visual.gd")
 const Cafe := preload("res://scripts/book_cafe.gd")
 const DayRules := preload("res://scripts/day_rules.gd")
 const Life := preload("res://scripts/nowruz_life.gd")
+const Neighborhood := preload("res://scripts/neighborhood.gd")
 const Decor := preload("res://scripts/home_decor.gd")
 const Interiors := preload("res://scripts/family_interiors.gd")
 const Front := preload("res://scripts/house_front.gd")
@@ -13,6 +14,7 @@ const Pastries := preload("res://scripts/pastry_art.gd")
 const Bakery := preload("res://scenes/pastry_shop.tscn")
 const SUNSET_MINUTE := 18 * 60 + 20
 const STEPS := ["wake", "blinds", "tv", "family", "car", "stop", "scarf", "pastry", "grandma", "sal", "help", "lunch", "cards", "home", "visits", "done", "lane"]
+var neighborhood := Neighborhood.new()
 var game: Node3D
 var rules := DayRules.new()
 var stage := 0
@@ -44,6 +46,7 @@ var leaving := false
 
 func _ready() -> void:
 	build_light()
+	add_child(neighborhood)
 	PoofShapes.box(self, Vector3(0, -0.21, -20), Vector3(44, 0.4, 62), Color("c1b397"), true)
 	for x in [-22.0, 22.0]:
 		PoofShapes.box(self, Vector3(x, 1.5, -20), Vector3(0.25, 3, 62), Color("b49c7d"), true)
@@ -78,6 +81,8 @@ func _ready() -> void:
 		relatives.append(relative)
 		Props.chair(self, relative.position, relative.rotation.y)
 		Person.sit(relative)
+	neighborhood.add_walker(person(Vector3(-15,0,-16), Color("90604d"), 3), Vector3(-15,0,-31))
+	neighborhood.add_walker(person(Vector3(14,0,-30), Color("526b68"), 0), Vector3(14,0,-22))
 	life = Life.new()
 	life.chapter = self
 	add_child(life)
@@ -248,7 +253,7 @@ func build_garden() -> void:
 	for x in [-7.5, 0.0]:
 		PoofShapes.box(self, Vector3(x, 0.025, -10.5), Vector3(5, 0.025, 7), Color("768758"))
 		garden_grass(Vector3(x, 0.04, -10.5))
-	PoofShapes.box(self, Vector3(-4.5, 0.28, -14.1), Vector3(16, 0.56, 0.3), Color("a98269"), true)
+	PoofShapes.box(self, Vector3(-5.15, 0.28, -14.1), Vector3(14.7, 0.56, 0.3), Color("a98269"), true)
 	for i in range(3):
 		var at := Vector3(-8.5 + i * 4.1, 0, -12.7)
 		PoofShapes.box(self, at + Vector3(0, 1.1, 0), Vector3(0.22, 2.2, 0.22), Props.WOOD, true)
@@ -260,7 +265,7 @@ func build_garden() -> void:
 			Person.sphere(self, "Cypress branch", at + Vector3(cos(angle) * width, y, sin(angle) * width), Vector3(0.45, 0.8, 0.45), Color("456449"))
 		# Honeysuckle threads the low garden wall.
 		for j in range(10):
-			var vine := Vector3(-10 + i * 6 + j * 0.38, 0.7 + sin(j) * 0.16, -13.8)
+			var vine := Vector3(-11 + i * 4.55 + j * 0.38, 0.7 + sin(j) * 0.16, -13.8)
 			Person.sphere(self, "Honeysuckle", vine, Vector3(0.45, 0.3, 0.35), Color("5d7547"))
 			Person.sphere(self, "Blossom", vine + Vector3(0, 0.1, 0.14), Vector3(0.07, 0.06, 0.1), Color("f0dfaa"))
 	for at in [Vector3(-10, 0, -8), Vector3(0, 0, -8)]:
@@ -375,7 +380,20 @@ func build_car() -> void:
 		for z in [-1.15, 1.15]:
 			var wheel := Props.round_shape(car, Vector3(x, 0.35, z), 0.32, 0.17, Color("303334"))
 			wheel.rotation.z = PI / 2
+			var rim := Props.round_shape(wheel, Vector3(0,-signf(x)*0.088,0), .205, .024, Color("858886"))
+			for spoke in 3:
+				var bar := PoofShapes.box(rim, Vector3.ZERO, Vector3(.36,.032,.045), Color("cdd0cd"))
+				bar.rotation.y = spoke * PI / 3
 			wheels.append(wheel)
+			PoofShapes.box(car, Vector3(x,.72,z*.44+.22), Vector3(.095,.045,.22), Color("545552"))
+		PoofShapes.box(car, Vector3(x,.43,0), Vector3(.09,.065,1.66), Color("42494a"))
+		PoofShapes.box(car, Vector3(x*1.11,1.03,-.74), Vector3(.27,.14,.19), Color("444849"))
+		PoofShapes.box(car, Vector3(x*.76,.72,1.86), Vector3(.39,.17,.045), Color("912524"), false, .35)
+	for z in [-1.85,1.85]:
+		PoofShapes.box(car, Vector3(0,.39,z), Vector3(1.76,.15,.12), Color("4a5153"))
+		PoofShapes.box(car, Vector3(0,.56,z*1.015), Vector3(.48,.14,.04), Color("e6e5d8"))
+	for y in [.69,.75,.81]:
+		PoofShapes.box(car, Vector3(0,y,-1.86), Vector3(.73,.04,.04), Color("393c3e"))
 	car.set_meta("wheels", wheels)
 	for x in [-0.58, 0.58]:
 		PoofShapes.box(car, Vector3(x, 0.72, -1.86), Vector3(0.35, 0.2, 0.04), Color("eee5b8"))
@@ -444,6 +462,8 @@ func spawn_player() -> void:
 	game.player.flashlight.hide()
 
 func objective() -> String:
+	if life.trip != "":
+		return game.localize("trip_" + life.trip)
 	return game.localize("action_" + STEPS[stage])
 
 func bearing() -> String:
@@ -478,6 +498,8 @@ func take_photo() -> void:
 	game.save_progress()
 
 func prompt() -> String:
+	if life.trip_phase == "driving":
+		return ""
 	if life.busy():
 		return game.localize("scene_wait")
 	if stage == 0:
@@ -578,6 +600,7 @@ func teleport(at: Vector3, look: Vector3) -> void:
 
 func update_time() -> void:
 	var night := rules.minute >= SUNSET_MINUTE
+	neighborhood.set_night(night)
 	sun.light_energy = 0.025 if night else 0.55
 	environment.environment.ambient_light_energy = 0.12 if night else 0.3
 	var sky_mat: ProceduralSkyMaterial = environment.environment.sky.sky_material

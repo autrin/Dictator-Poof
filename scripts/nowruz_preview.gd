@@ -1,7 +1,7 @@
 extends "res://scripts/game.gd"
 ## Editor entry points into a fresh copy of the playable chapter.
 
-enum Checkpoint { WAKE_UP = 0, BAKERY_ARRIVAL = 1, VISIT_GRANDMA = 2, FAMILY_LUNCH = 3 }
+enum Checkpoint { WAKE_UP = 0, BAKERY_ARRIVAL = 1, VISIT_GRANDMA = 2, FAMILY_LUNCH = 3, BAKERY_RIDE = 4 }
 const FAMILY_ASSORTMENT: Array[int] = [1, 0, 2, 1]
 
 ## The moment to play when running this scene or restarting its story.
@@ -21,7 +21,12 @@ func enter_checkpoint(chapter: Nowruz) -> void:
 	if start_at == Checkpoint.WAKE_UP:
 		return
 	chapter.blinds.hide()
-	if start_at == Checkpoint.BAKERY_ARRIVAL:
+	if start_at == Checkpoint.BAKERY_RIDE:
+		chapter.stage = Nowruz.STEPS.find("car")
+		chapter.teleport(chapter.targets.car.position + Vector3.UP * 0.05, chapter.car.position)
+		chapter.life.walk_to_car(true)
+		chapter.advance()
+	elif start_at == Checkpoint.BAKERY_ARRIVAL:
 		chapter.stage = Nowruz.STEPS.find("car")
 		chapter.life.disembark("bakery")
 	else:

@@ -38,6 +38,17 @@ func run() -> void:
 	check(morning.world.objective() == morning.localize("action_blinds"), "morning continues through the regular wake-up action")
 	morning.free()
 
+	var ride := launch(Preview.Checkpoint.BAKERY_RIDE)
+	check(ride.world.life.trip_phase == "boarding" and ride.world.objective() == ride.localize("trip_bakery"), "ride preview starts with the family boarding")
+	for frame in 900:
+		await physics_frame
+		if ride.world.life.trip_phase == "driving":
+			break
+	check(ride.world.life.trip_phase == "driving" and ride.world.prompt().is_empty(), "passengers get no walking prompt")
+	await wait_for_arrival(ride)
+	check(ride.world.life.patrol_phase == "ready", "ride reaches the live bakery encounter")
+	ride.free()
+
 	var bakery := launch(Preview.Checkpoint.BAKERY_ARRIVAL)
 	check(bakery.world.life.trip_phase == "arriving" and not bakery.world.scarf.visible, "Bakery Arrival begins before the patrol stop")
 	bakery.pause_run()
@@ -55,6 +66,20 @@ func run() -> void:
 	check(visit.start_at == Preview.Checkpoint.VISIT_GRANDMA and visit.world.pastry_box.get_parent() == visit.world.sister, "the existing F6 shortcut opens with the sister carrying the box")
 	await wait_for_arrival(visit)
 	check(visit.world.objective() == visit.localize("action_sal") and not visit.world.pastry_lid.visible, "Grandma's arrival completes the real gift handoff")
+	var life: Node = visit.world.life
+	life.begin_trip("home")
+	for frame in 1200:
+		await physics_frame
+		if life.reverse_samples > 0:
+			break
+	check(life.reverse_samples > 0, "driver reverses out of Grandma's parking spot")
+	for frame in 600:
+		await physics_frame
+		if life.reverse_samples == 0:
+			break
+	check(life.reverse_samples == 0 and is_zero_approx(life.drive_speed), "car stops before shifting forward")
+	await wait_for_arrival(visit)
+	check(visit.world.neighborhood.lamps[0].visible and visit.world.neighborhood.lit_windows.emission_enabled, "return trip switches on the streetlights and windows")
 	visit.free()
 
 	var lunch := launch(Preview.Checkpoint.FAMILY_LUNCH)

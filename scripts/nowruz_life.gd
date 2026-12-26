@@ -5,13 +5,9 @@ const Person := preload("res://scripts/person_visual.gd")
 const Patrol := preload("res://scripts/patrol_visual.gd")
 # Three lanes clear both the porch posts and the parked car's swept capsule margin.
 const DOOR_LANES := [2.65, 3.38, 4.11]
-const GRANDMAS_PARKING := Vector3(5.5, 0, -36)
-const DRIVES := {
-	"bakery": [Vector3(5.5, 0, -19), Vector3(-3.5, 0, -19)],
-	"grandma": [Vector3(5.5, 0, -23), GRANDMAS_PARKING],
-	"home": [Vector3(5.5, 0, -25), Vector3(5.5, 0, -9)],
-	"visits": [Vector3(5.5, 0, -24), GRANDMAS_PARKING],
-}
+const Drive := preload("res://scripts/family_drive.gd")
+var reverse_samples := 0
+var drive_speed := 0.0
 const PATROL_PARKED_Z := -22.8
 var chapter: Node3D
 var motion := Motion.new()
@@ -113,13 +109,14 @@ func board() -> void:
 	player.camera.rotation = Vector3.ZERO
 	player.camera.position.y = 1.3
 	player.empty_hands.hide()
-	road.assign(DRIVES[trip])
+	reverse_samples = Drive.plan(road, trip)
+	drive_speed = 0.75
 	trip_phase = "driving"
 	chapter.game.notify("family_driving", 5)
 
 func park_at(destination: String) -> void:
-	chapter.car.position = DRIVES[destination][-1]
-	chapter.car.rotation.y = 0
+	chapter.car.position = Drive.PARKING[destination]
+	chapter.car.rotation.y = PI if destination == "home" else 0.0
 
 static func family_room_spot(index: int, home: bool) -> Vector3:
 	return Vector3(2.5 + index * 0.7, 0, 0 if home else -46)
@@ -183,21 +180,11 @@ func _physics_process(delta: float) -> void:
 		return
 	elapsed += delta
 	motion.tick(delta, chapter.game.player)
+	chapter.neighborhood.tick(delta, chapter.game.player)
 	if trip_phase == "boarding" and not family_busy():
 		board()
 	elif trip_phase == "driving":
-		var to: Vector3 = road[0] - chapter.car.position
-		var old_angle: float = chapter.car.rotation.y
-		chapter.car.rotation.y = lerp_angle(old_angle, atan2(-to.x, -to.z), minf(delta * 3, 1))
-		chapter.car.position = chapter.car.position.move_toward(road[0], delta * 3.8)
-		chapter.game.player.position = chapter.car.to_global(Vector3(0.4, 0.05, 0.65))
-		chapter.game.player.rotation.y += angle_difference(old_angle, chapter.car.rotation.y)
-		for wheel in chapter.car.get_meta("wheels"):
-			wheel.rotate_y(delta * 3.8 / 0.32)
-		if chapter.car.position.distance_to(road[0]) < 0.05:
-			road.pop_front()
-			if road.is_empty():
-				disembark(trip)
+		drive(delta)
 	elif trip_phase == "arriving" and not family_busy():
 		if trip == "grandma":
 			trip_phase = "setting_down"
@@ -242,6 +229,41 @@ func _physics_process(delta: float) -> void:
 			chapter.complete_step()
 	animate_meal(delta)
 	animate_family(delta)
+
+func drive(delta: float) -> void:
+	var car: Node3D = chapter.car
+	var reversing := reverse_samples > 0
+	var remaining := Drive.stopping_distance(car.position, road, reverse_samples)
+	var limit := 2.1 if reversing else (2.8 if road.size() > 1 else 4.5)
+	drive_speed = move_toward(drive_speed, minf(limit, sqrt(7.0 * remaining)), delta * 3.5)
+	var budget := minf(remaining, drive_speed * delta)
+	var roll := budget
+	var old_angle := car.rotation.y
+	var desired := old_angle
+	while budget > 0 and not road.is_empty():
+		var to := road[0] - car.position
+		var step := minf(budget, to.length())
+		var heading := -to if reversing else to
+		if step > 0:
+			desired = atan2(-heading.x, -heading.z)
+		car.position = car.position.move_toward(road[0], step)
+		budget -= step
+		if step < to.length():
+			break
+		road.pop_front()
+		if reversing:
+			reverse_samples -= 1
+			if reverse_samples == 0:
+				drive_speed = 0
+				break
+	car.rotation.y = lerp_angle(old_angle, desired, 1.0 - exp(-14.0 * delta))
+	chapter.game.player.position = car.to_global(Vector3(0.4, 0.05, 0.65))
+	chapter.game.player.rotation.y += angle_difference(old_angle, car.rotation.y)
+	for wheel in car.get_meta("wheels"):
+		wheel.rotate_object_local(Vector3.UP, (-roll if reversing else roll) / 0.32)
+	if road.is_empty():
+		drive_speed = 0
+		disembark(trip)
 
 func finish_arrival() -> void:
 	var bakery := trip == "bakery"

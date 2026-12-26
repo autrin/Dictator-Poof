@@ -64,7 +64,9 @@ func run() -> void:
 	game.world.life.board()
 	game.world.life._physics_process(0.15)
 	var car: Transform3D = game.world.car.transform
+	var speed: float = game.world.life.drive_speed
 	reload_from_disk()
+	check(speed > 0 and is_equal_approx(game.world.life.drive_speed, speed), "continue preserves the car's acceleration progress")
 	check(game.world.life.trip_phase == "driving" and game.world.car.transform.is_equal_approx(car) and game.world.sister.get_parent() == game.world.car, "resume the moving car with its passengers")
 	game.world.life.disembark("bakery")
 	game.world.life.motion.routes.clear()

@@ -17,6 +17,8 @@ static func capture(world: Node) -> Dictionary:
 		"sealed": world.bakery.sealed, "on_table": world.pastry_box.visible and not world.pastry_lid.visible}
 	for key in LIFE:
 		data.life[key] = life.get(key)
+	data.life.drive_speed = life.drive_speed
+	data.life.reverse_samples = life.reverse_samples
 	for actor in actors(world):
 		var state := {"pose": actor.transform, "seated": actor.get_parent() == world.car,
 			"visible": actor.visible, "layer": actor.get_node("Body collider").collision_layer}
@@ -50,6 +52,8 @@ static func restore(world: Node, data: Dictionary) -> void:
 	life.van.transform = data.van
 	for key in LIFE:
 		life.set(key, data.life[key])
+	life.drive_speed = data.life.get("drive_speed", 0.0)
+	life.reverse_samples = data.life.get("reverse_samples", 0)
 	var cast := actors(world)
 	for i in range(cast.size()):
 		var actor: Node3D = cast[i]

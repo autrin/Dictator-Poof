@@ -2,6 +2,10 @@ extends RefCounted
 const STRINGS := {
 	"scene_wait": ["Let the scene unfold. Keep the path clear for your family.", "بگذار صحنه پیش برود. راه را برای خانواده باز نگه دار."],
 	"family_boarding": ["Dad: Come on, everyone. Let's get in the car.", "بابا: بیایید بچه‌ها، سوار ماشین شویم."],
+	"trip_bakery": ["Bahar’s pastry shop", "قنادی بهار"],
+	"trip_grandma": ["Nowruz at Grandma’s", "نوروز در خانهٔ مادربزرگ"],
+	"trip_home": ["Back home", "بازگشت به خانه"],
+	"trip_visits": ["Dinner with your aunt", "شام با خاله"],
 	"family_driving": ["The family sets off. Look around from the back seat.", "خانواده راه می‌افتد. از صندلی عقب اطرافت را ببین."],
 	"patrol_arriving": ["Sister: That green-striped van... the morality patrol is stopping here.", "خواهر: آن ون با خط سبز... گشت ارشاد دارد اینجا می‌ایستد."],
 	"patrol_ready": ["The officers approach your sister. Stay beside her.", "مأموران به خواهرت نزدیک می‌شوند. کنارش بمان."],

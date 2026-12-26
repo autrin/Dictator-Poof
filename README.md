@@ -56,7 +56,9 @@ The F6 chapter previews run independently of player profiles.
 To start partway through Nowruz in the Godot editor, open
 `scenes/nowruz_preview.tscn`, select **NowruzPreview** in the Scene dock,
 and choose **Start At** in the Inspector. Press **F6** (Run Current Scene).
-Choose **Wake Up**, **Bakery Arrival**, **Visit Grandma**, or **Family Lunch**.
+Choose **Wake Up**, **Bakery Ride**, **Bakery Arrival**, **Visit Grandma**, or **Family Lunch**.
+**Bakery Ride** starts beside the car as the family walks out. Look around
+from the back seat during the ride. **Bakery Arrival** skips the drive.
 At lunch, the family is eating and you can walk to the card table to play Hokm.
 Restarting the story in this preview returns to the selected moment.
 The existing `scenes/grandmas_visit.tscn` shortcut still opens at Grandma’s door.
