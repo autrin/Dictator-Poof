@@ -17,6 +17,8 @@ static func capture(world: Node) -> Dictionary:
 		"sealed": world.bakery.sealed, "on_table": world.pastry_box.visible and not world.pastry_lid.visible}
 	for key in LIFE:
 		data.life[key] = life.get(key)
+	data.sarv = world.square.progress
+	data.life.spotted = world.spotted
 	data.life.drive_speed = life.drive_speed
 	data.life.reverse_samples = life.reverse_samples
 	for actor in actors(world):
@@ -28,6 +30,7 @@ static func capture(world: Node) -> Dictionary:
 		data.actors.append(state)
 	if is_instance_valid(world.cards) and not world.cards.is_queued_for_deletion():
 		data.hand = {}
+		data.partners = world.cards.partners
 		for key in HAND:
 			data.hand[key] = world.cards.rules.get(key)
 	return data
@@ -43,6 +46,7 @@ static func restore(world: Node, data: Dictionary) -> void:
 		world.bakery.open()
 		for kind in data.selection:
 			world.bakery.add_piece(kind)
+	world.square.restore(data.get("sarv", 0))
 	world.stage = data.stage
 	world.rules.minute = data.minute
 	world.rules.ramadan = data.ramadan
@@ -52,6 +56,7 @@ static func restore(world: Node, data: Dictionary) -> void:
 	life.van.transform = data.van
 	for key in LIFE:
 		life.set(key, data.life[key])
+	world.spotted = data.life.get("spotted",false)
 	life.drive_speed = data.life.get("drive_speed", 0.0)
 	life.reverse_samples = data.life.get("reverse_samples", 0)
 	var cast := actors(world)
@@ -73,6 +78,7 @@ static func restore(world: Node, data: Dictionary) -> void:
 	world.serving.visible = data.serving
 	if data.has("hand"):
 		world.open_cards()
+		world.cards.partners = data.get("partners", false)
 		for key in HAND:
 			world.cards.rules.set(key, data.hand[key])
 	world.update_time()

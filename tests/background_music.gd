@@ -90,7 +90,7 @@ func run() -> void:
 	await settle()
 	check(music.playing and music.get_playback_position() < 1.0, "replay restarts the flourish")
 	game.set_language("fa", false)
-	check(game.hud.music_label.text == "بلندی موسیقی", "music label switches to Persian live")
+	check(game.hud.music_label.text == "بلندی آهنگ", "music label switches to Persian live")
 	game.set_language("en", false)
 	check(game.hud.music_label.text == "Music volume", "music label switches back to English")
 	await settle()

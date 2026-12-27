@@ -37,6 +37,11 @@ var spread := HBoxContainer.new()
 var cover := TextureRect.new()
 var actions := VBoxContainer.new()
 var settings := VBoxContainer.new()
+var online_button := Button.new()
+var quick := HBoxContainer.new()
+var guest_button := Button.new()
+var square_button: Button
+var hokm_button: Button
 var profile_row := HBoxContainer.new()
 var profile_picker := OptionButton.new()
 var name_input := LineEdit.new()
@@ -202,6 +207,21 @@ func _ready() -> void:
 	actions.add_theme_constant_override("separation", 6)
 	profile_label = text(actions, "", 15, TEAL)
 	actions.add_child(profile_row)
+	actions.add_child(quick)
+	square_button = Button.new()
+	hokm_button = Button.new()
+	square_button.pressed.connect(game.start_square)
+	hokm_button.pressed.connect(game.start_partners)
+	guest_button.pressed.connect(func(): game.begin_profile("", false, true))
+	for button in [guest_button, square_button, hokm_button]:
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		quick.add_child(button)
+	quick.add_child(online_button)
+	online_button.visible = OS.has_feature("web") and JavaScriptBridge.get_interface("Sarv") != null
+	if online_button.visible:
+		online_button.pressed.connect(func():
+			game.start_square()
+			game.world.add_child(preload("res://scripts/shared_visit.gd").new()))
 	profile_row.add_child(profile_picker)
 	profile_picker.custom_minimum_size.x = 180
 	profile_picker.fit_to_longest_item = false
@@ -297,7 +317,7 @@ func _ready() -> void:
 	language_label = text(language_row, "", 14, Color("b3b5c0"))
 	language_picker = OptionButton.new()
 	language_picker.add_item("English")
-	language_picker.add_item("فارسی")
+	language_picker.add_item("پارسی")
 	language_picker.item_selected.connect(func(index: int): game.set_language("fa" if index == 1 else "en"))
 	language_row.add_child(language_picker)
 	hint = text(settings, "", 14, Color("c2c8bd"))
@@ -382,19 +402,24 @@ func text(parent: Node, words: String, size: int, color: Color = Color("edf0f2")
 
 func show_menu(state: String) -> void:
 	menu_state = state
+	if OS.has_feature("web"):
+		get_viewport().disable_3d = state == "title"
 	menu.visible = true
 	shade.show()
 	error_key = "save_failed" if game.save_failed else ""
 	hud.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if game.story_mode and is_instance_valid(game.world.cards):
+		if game.world.cards.partners:
+			game.world.cards.revealed = -1
+			game.world.cards.refresh()
 		game.world.cards.hide()
 	if game.story_mode and game.world.bakery.packing:
 		game.world.bakery.overlay.hide()
-	var can_restart: bool = game.profile_id != "" and state in ["pause", "lost"]
+	var can_restart: bool = game.started and state in ["pause", "lost"]
 	replay_button.visible = game.victory or can_restart or (state == "pause" and game.story_mode)
 	close_page()
-	if state == "title" and selected_id() == "":
+	if state == "title" and selected_id() == "" and not game.guest_only and not DisplayServer.is_touchscreen_available():
 		name_input.grab_focus()
 	else:
 		start_button.grab_focus()
@@ -414,6 +439,7 @@ func apply_language() -> void:
 	language_picker.select(1 if game.language == "fa" else 0)
 	hint.text = game.localize("hint")
 	quit_button.text = game.localize("quit")
+	quit_button.visible = not OS.has_feature("web")
 	night_button.text = game.localize("night_start")
 	var on_title := menu_state == "title"
 	var fresh := selected_id() == ""
@@ -421,13 +447,21 @@ func apply_language() -> void:
 	profile_label.text = game.localize("profile_label")
 	profile_label.visible = on_title
 	profile_row.visible = on_title
+	quick.visible = on_title
+	online_button.text = game.localize("visit_online")
+	guest_button.visible = not game.guest_only
+	guest_button.text = game.localize("play_guest")
+	square_button.text = game.localize("sarv_square")
+	hokm_button.text = game.localize("hokm_quick")
+	if game.guest_only:
+		profile_label.text = game.localize("guest_only")
 	profile_picker.visible = profile_picker.item_count > 1
-	name_input.visible = fresh
+	name_input.visible = fresh and not game.guest_only
 	name_input.placeholder_text = game.localize("profile_name")
 	name_input.accessibility_name = name_input.placeholder_text
 	album_button.text = game.localize("album_count") % game.keepsakes.size()
 	album_button.visible = not on_title
-	title_button.visible = not on_title and game.profile_id != ""
+	title_button.visible = not on_title
 	title_button.text = game.localize("to_title")
 	settings_button.text = game.localize("settings")
 	back_button.text = game.localize("back")
@@ -491,6 +525,7 @@ func apply_language() -> void:
 	update()
 
 func hide_menu() -> void:
+	get_viewport().disable_3d = false
 	menu.hide()
 	shade.hide()
 	hud.show()
@@ -505,9 +540,10 @@ func hide_menu() -> void:
 	replay_button.hide()
 
 func update() -> void:
-	if not is_instance_valid(game.player):
+	if not is_instance_valid(game.player) or (menu.visible and menu_state == "title"):
 		return
 	photo_hint.hide()
+	controls.visible = not has_node("Touch")
 	print_toast.visible = print_index >= 0 and game.run_time < print_until and game.keepsakes.has(print_index)
 	if print_toast.visible:
 		print_caption.text = game.localize("photo_saved_%d" % print_index)

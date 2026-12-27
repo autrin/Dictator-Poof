@@ -51,7 +51,7 @@ func run() -> void:
 	park._process(8.0)
 	check(park.completed and game.message_text.contains("van"), "attempted forced loading into the van completes the scene")
 	game.set_language("fa", false)
-	check(game.message_text.contains("ون") and park.park_sign.text == "پارک", "switching during dialogue translates the current line and park signs")
+	check(game.message_text.contains("خودرو") and park.park_sign.text == "بوستان", "switching during dialogue translates the current line and park signs")
 	game.set_language("en", false)
 	check(game.message_text.contains("van") and park.van_sign.text == "MORALITY POLICE", "switching back restores English dialogue and van lettering")
 	print("RESULT: ", failures, " failure(s)")

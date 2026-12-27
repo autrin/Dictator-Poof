@@ -26,6 +26,7 @@ var localized_labels: Array[Dictionary] = []
 var gathering: Node3D
 var park_encounter: Node3D
 var party_house: Node3D
+var family_gate: Node3D
 var gathering_light: OmniLight3D
 var elapsed := 0.0
 
@@ -45,7 +46,8 @@ func _ready() -> void:
 			build_home(side, -28.0 + i * 8.0, i)
 	build_north_passage()
 	build_end_wall(NORTH_EDGE + 1.0)
-	build_end_wall(24.0)
+	build_end_wall(SOUTH_EDGE)
+	build_family_gate()
 	build_fountain()
 	for at in [Vector3(-4, 0, 10), Vector3(4, 0, 7), Vector3(-5, 0, -5), Vector3(5, 0, -12)]:
 		planter(at)
@@ -110,7 +112,7 @@ func build_sky() -> void:
 	sun.rotation_degrees = Vector3(-22, -32, 0)
 	sun.light_color = Color("adc5e5") if late_night else Color("ffd0a0")
 	sun.light_energy = 0.10 if late_night else 0.32
-	sun.shadow_enabled = true
+	sun.shadow_enabled = not OS.has_feature("web")
 	sun.shadow_bias = 0.08
 	sun.shadow_normal_bias = 2.0
 	sun.directional_shadow_max_distance = 65.0
@@ -165,6 +167,22 @@ func arch(parent: Node3D, at: Vector3, radius: float) -> void:
 		var angle := float(i) / 10.0 * PI
 		var stone := PoofShapes.box(parent, at + Vector3(cos(angle) * radius, sin(angle) * radius, 0.1), Vector3(0.25, 0.28, 0.22), PLASTER.lightened(0.14))
 		stone.rotation.z = angle - PI / 2.0
+
+func build_family_gate() -> void:
+	family_gate = Node3D.new()
+	family_gate.name = "Family gate"
+	add_child(family_gate)
+	family_gate.position = Vector3(0,0,SOUTH_EDGE-.65)
+	family_gate.rotation.y = PI
+	for side in [-1,1]:
+		PoofShapes.box(family_gate,Vector3(side*.72,1.38,0),Vector3(1.42,2.76,.16),Color("315e69"),true)
+		for x in [.32,.78,1.24]:
+			PoofShapes.box(family_gate,Vector3(side*x,1.36,.095),Vector3(.036,2.58,.035),Color("ad9566"))
+		PoofShapes.box(family_gate,Vector3(side*.15,1.18,.14),Vector3(.055,.34,.09),Color("dfbd77"))
+	PoofShapes.box(family_gate,Vector3(0,2.97,0),Vector3(3.1,.46,.22),Color("24424e"))
+	var sign := localized_label(family_gate,Vector3(0,2.97,.13),"family_gate",Color("ffe8af"),42)
+	sign.pixel_size = .006
+	lamp(Vector3(0,3.25,SOUTH_EDGE-1.55),Color("ffd79e"),1.1,4)
 
 func build_end_wall(z: float) -> void:
 	for side in [-1, 1]:
@@ -329,7 +347,8 @@ func build_gathering() -> void:
 	gathering_light = lamp(Vector3(0, 4, 20), Color("ffd299"), 0.2, 11)
 	for i in range(6):
 		var person := Node3D.new()
-		person.position = Vector3(-3.0 + i * 1.2, 0, 1)
+		# Keep the route from the rug to the blue doors clear of friend colliders.
+		person.position = Vector3([-3.1,-2.05,-1.0,1.0,2.05,3.1][i], 0, 1)
 		person.set_meta("name", game.localize("friend_name_%d" % i))
 		person.set_meta("line", game.localize("friend_line_%d" % i))
 		person.set_meta("name_key", "friend_name_%d" % i)
@@ -338,7 +357,7 @@ func build_gathering() -> void:
 		PersonVisual.build(person,
 			[TEAL, Color("b86b59"), Color("c9a259"), Color("707db0"), Color("aa727d"), Color("6f9271")][i],
 			[Color("b88869"), Color("d1a487"), Color("a6755f")][i % 3],
-			[Color("272329"), Color("613d31"), Color("3b302e"), Color("82513a")][i % 4], i % 5)
+			[Color("272329"), Color("613d31"), Color("3b302e"), Color("82513a")][i % 4], i % 5, false, false, [4,1,8,2,5,6][i])
 		neighbors.append(person)
 	var words := localized_label(gathering, Vector3(0, 2.8, 1.0), "gathering_sign", Color("f4dba9"), 34)
 	words.rotation.y = PI

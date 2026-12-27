@@ -44,7 +44,7 @@ func _ready() -> void:
 	flashlight.light_energy = 2.0
 	flashlight.spot_range = 24.0
 	flashlight.spot_angle = 35.0
-	flashlight.shadow_enabled = true
+	flashlight.shadow_enabled = not OS.has_feature("web")
 	flashlight.shadow_bias = 0.05
 	flashlight.shadow_normal_bias = 2.0
 	camera.add_child(flashlight)
@@ -144,6 +144,13 @@ func set_gun_drawn(value: bool) -> void:
 func update_viewmodel() -> void:
 	weapon.visible = gun_drawn and not game.victory
 	empty_hands.visible = not weapon.visible and not (game.story_mode and game.world.bakery.packing)
+
+# Movement and the view share one heading. Only pitch belongs on the camera.
+func face_direction(direction: Vector3) -> void:
+	var horizontal := Vector2(direction.x, direction.z).length()
+	if horizontal > 0.0001:
+		rotation.y = atan2(-direction.x, -direction.z)
+	camera.rotation = Vector3(clampf(atan2(direction.y, horizontal), -1.45, 1.45), 0, 0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not game.active or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:

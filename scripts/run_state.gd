@@ -16,6 +16,13 @@ static func apply_fields(object: Object, data: Dictionary) -> void:
 		object.set(key, data[key])
 
 static func capture(game: Node) -> Dictionary:
+	var data := capture_current(game)
+	# Only one flat snapshot of each side, even after many crossings.
+	data.other_side = game.other_side
+	data.patrol_start = game.patrol_start
+	return data
+
+static func capture_current(game: Node) -> Dictionary:
 	var p: CharacterBody3D = game.player
 	var data := {"story": game.story_mode, "late": game.late_night, "victory": game.victory,
 		"player": fields(p, PLAYER_FIELDS), "camera": p.camera.transform, "drawn": p.gun_drawn,
@@ -44,6 +51,9 @@ static func restore(game: Node, data: Dictionary) -> void:
 	game.world.cafe.player_cup.visible = data.cafe.coffee_ready
 	apply_fields(game.player, data.player)
 	game.player.camera.transform = data.camera
+	# Older patrol saves could contain camera-local yaw from Camera3D.look_at.
+	if not is_zero_approx(game.player.camera.rotation.y) or not is_zero_approx(game.player.camera.rotation.z):
+		game.player.face_direction(-game.player.camera.global_basis.z)
 	game.player.set_gun_drawn(data.drawn)
 	game.notify(data.message, data.message_left)
 	game.hud.apply_language()

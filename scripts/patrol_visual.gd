@@ -41,13 +41,13 @@ static func van(parent: Node3D) -> Node3D:
 	van.add_child(other_sign)
 	return van
 
-static func officer(parent: Node3D) -> Node3D:
+static func officer(parent: Node3D, index := 0) -> Node3D:
 	var actor := Node3D.new()
 	actor.name = "Morality patrol officer"
 	parent.add_child(actor)
-	Person.build(actor, Color("53624b"), Color("ba8e70"), Color("282b27"), 0)
-	Person.sphere(actor, "Uniform cap", Vector3(0, 1.91, 0), Vector3(0.31, 0.12, 0.3), Color("394934"))
-	PoofShapes.box(actor, Vector3(0, 1.88, -0.14), Vector3(0.25, 0.024, 0.17), Color("394934"))
+	Person.build(actor, Color("53624b"), Color("ba8e70"), Color("282b27"), 0, false, false, 12+index,12)
+	Person.sphere(actor, "Uniform cap", Vector3(0, 1.836, 0), Vector3(.246,.105,.29), Color("394934"))
+	PoofShapes.box(actor, Vector3(0, 1.8, -0.14), Vector3(0.25, 0.024, 0.17), Color("394934"))
 	PoofShapes.box(actor, Vector3(0, 1.02, -0.012), Vector3(0.34, 0.06, 0.26), Color("292d27"))
 	PoofShapes.box(actor, Vector3(0.095, 1.34, -0.135), Vector3(0.065, 0.085, 0.015), Color("b6aa70"))
 	PoofShapes.box(actor, Vector3(-0.12, 1.29, -0.15), Vector3(0.07, 0.13, 0.035), Color("202a25"))

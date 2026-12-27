@@ -1,11 +1,8 @@
 extends CharacterBody3D
-## Fictional armed combatant with line-of-sight checks and telegraphed fire.
-## Intentionally simple AI: no navigation mesh or sophisticated pathfinding yet.
+## Armed patrol with line-of-sight checks and telegraphed fire.
 
-const FACE_DIRECTORY := "res://assets/textures/faces/"
-const FACE_EXTENSIONS := ["jpg", "jpeg", "png", "webp"]
-
-static var face_picture_paths := PackedStringArray()
+const Portraits := preload("res://scripts/guard_portraits.gd")
+const Person := preload("res://scripts/person_visual.gd")
 
 var game: Node3D
 var health := 100
@@ -16,7 +13,6 @@ var visor: MeshInstance3D
 var patrol_origin := Vector3.ZERO
 var elapsed := 0.0
 var guard_index := 0
-var legs: Array[MeshInstance3D] = []
 var bark: Label3D
 var chase_memory := 0.0
 var last_seen := Vector3.ZERO
@@ -36,18 +32,14 @@ func _ready() -> void:
 	add_child(collision)
 	visual = Node3D.new()
 	add_child(visual)
-	add_face_picture()
-	PoofShapes.box(visual, Vector3(0, 1.05, 0), Vector3(0.64, 0.65, 0.34), Color("5f5961"))
-	PoofShapes.box(visual, Vector3(0, 1.63, 0), Vector3(0.7, 0.58, 0.54), Color("b79887"))
-	PoofShapes.box(visual, Vector3(0, 1.97, 0), Vector3(0.83, 0.13, 0.68), Color("31333e"))
-	visor = PoofShapes.box(visual, Vector3(0, 1.64, -0.285), Vector3(0.58, 0.13, 0.025), Color("ed8575"), false, 1.2)
-	for side in [-1.0, 1.0]:
-		PoofShapes.box(visual, Vector3(side * 0.17, 1.66, -0.31), Vector3(0.15, 0.15, 0.05), Color("fff4d8"))
-		PoofShapes.box(visual, Vector3(side * 0.17, 1.64, -0.35), Vector3(0.055, 0.07, 0.03), Color("121823"))
-	for side in [-1.0, 1.0]:
-		legs.append(PoofShapes.box(visual, Vector3(side * 0.19, 0.36, 0), Vector3(0.23, 0.7, 0.28), Color("292e38")))
-		PoofShapes.box(visual, Vector3(side * 0.4, 1.03, -0.06), Vector3(0.18, 0.56, 0.23), Color("5f5961"))
-	PoofShapes.box(visual, Vector3(0.26, 1.04, -0.4), Vector3(0.14, 0.15, 0.62), Color("181f2b"))
+	Person.build(visual,Color("4b505a"),Color("b78a72"),Color("282623"),0,false,false,12+guard_index%3,13)
+	visual.get_node("Body collider").collision_layer = 0
+	var portrait := (int(game.patrol_start)+guard_index)%Portraits.FITS.size()
+	if not Portraits.apply(visual,portrait):
+		Person.sphere(visual,"Cap",Vector3(0,1.831,0),Vector3(.249,.114,.29),Color("252932"))
+		PoofShapes.box(visual,Vector3(0,1.805,-.126),Vector3(.205,.017,.17),Color("252932"))
+	visor = PoofShapes.box(visual, Vector3(.117,1.34,-.132), Vector3(.066,.038,.018), Color("ed8575"),false,1.2)
+	PoofShapes.box(visual,Vector3(.19,1.035,-.44),Vector3(.093,.12,.53),Color("181f2b"))
 	bark = game.world.persian(self, Vector3(0, 2.65, 0), "", Color("f9d7a0"), 24)
 	bark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	refresh_language()
@@ -109,10 +101,9 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= 22.0 * delta
 	move_and_slide()
 	var running := Vector2(velocity.x, velocity.z).length() > 0.3
-	visual.rotation.z = sin(elapsed * 13.0) * 0.11 if running else 0.0
-	visual.position.y = absf(sin(elapsed * 13.0)) * 0.06 if running else 0.0
-	for i in range(legs.size()):
-		legs[i].rotation.x = sin(elapsed * 13.0 + i * PI) * 0.6 if running else 0.0
+	Person.walk_pose(visual,elapsed*10,1.0 if running else 0.0)
+	visual.get_node("Right arm").rotation.x = .2
+	visual.get_node("Right arm/Forearm").rotation.x = 1.16
 
 func can_see_player() -> bool:
 	var from := global_position + Vector3(0, 1.5, 0)
@@ -136,34 +127,3 @@ func take_damage(amount: int, point: Vector3) -> void:
 		tween.tween_property(visual, "rotation:x", -PI / 2.0, 0.3)
 		tween.parallel().tween_property(visual, "position:y", 0.22, 0.3)
 		# Bodies stay in the level; no smoke or disappearing death effect.
-
-func add_face_picture() -> void:
-	if face_picture_paths.is_empty():
-		for file_name in ResourceLoader.list_directory(FACE_DIRECTORY):
-			if file_name.get_extension().to_lower() in FACE_EXTENSIONS:
-				face_picture_paths.append(FACE_DIRECTORY + file_name)
-		face_picture_paths.sort()
-	if face_picture_paths.is_empty():
-		push_warning("No enemy face images found in %s" % FACE_DIRECTORY)
-		return
-
-	var picture_path := face_picture_paths[guard_index % face_picture_paths.size()]
-	var picture := load(picture_path) as Texture2D
-	if picture == null:
-		push_warning("Could not load enemy face image: %s" % picture_path)
-		return
-
-	var face := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.70, 0.70)
-	face.mesh = quad
-
-	var material := StandardMaterial3D.new()
-	material.albedo_texture = picture
-	material.roughness = 1.0
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	face.material_override = material
-
-	visual.add_child(face)
-	face.position = Vector3(0, 1.63, -0.39)
-	face.rotation.y = PI

@@ -131,6 +131,7 @@ func wait_scene() -> void:
 			game.start_or_resume()
 		if game.world.life.trip_phase == "driving" and not ride_checked:
 			ride_checked = true
+			var roll: float = game.world.car.roll
 			var car_at: Vector3 = game.world.car.position
 			var player_at: Vector3 = game.player.position
 			game.pause_run()
@@ -138,11 +139,21 @@ func wait_scene() -> void:
 			check(game.world.car.position == car_at and game.player.position == player_at, "pause freezes the car and its passenger")
 			game.start_or_resume()
 			await create_timer(0.4).timeout
+			for side in ["Left","Right"]:
+				var palm: Node3D = game.world.family[2].get_node("%s arm/Forearm/%s hand" % [side,side])
+				var grip: Vector3 = game.world.car.steering.to_global(Vector3(-.15 if side == "Left" else .15,0,0))
+				check(palm.global_position.distance_to(grip) < .02, side + " driver hand grips the wheel")
+			check(game.world.car.roll != roll, "wheels turn with the car")
 			check(game.world.car.position.distance_to(car_at) > 0.5, "the car travels continuously after resume")
 			check(game.player.position.distance_to(game.world.car.position) < 1.5, "back-seat viewpoint follows the moving car")
 			var phase: int = game.world.stage
 			game.interact()
 			check(game.world.stage == phase, "repeated interaction cannot skip a moving scene")
+		if game.world.spotting() and game.world.car.position.x > 4.0:
+			var view: Transform3D = game.player.camera.transform
+			game.player.camera.look_at(game.world.coupe.global_position + Vector3.UP*.88)
+			game.interact()
+			game.player.camera.transform = view
 		if not game.world.life.busy() and not game.world.life.family_busy():
 			return
 	for actor in game.world.life.motion.routes:
@@ -236,6 +247,9 @@ func run() -> void:
 	await settle()
 	game.sound_enabled = false
 	check(game.story_mode and game.world.stage == 0, "Nowruz is the default opening")
+	var rig: Node = game.world.sister.get_node("Citizen")
+	check(rig.skeleton.get_bone_count() == 12 and rig.skeleton.get_node("Body").skin != null, "family uses the skinned Blender body")
+	check(game.world.car.wheels.size() == 4, "family sedan has four rolling wheels")
 	for language in ["en", "fa"]:
 		game.set_language(language, false)
 		await settle()
@@ -274,7 +288,19 @@ func run() -> void:
 			check(game.world.speaker.is_visible_in_tree(), "officer dialogue has a visible label over the officer")
 			var officer_head: Vector3 = game.world.officer.global_position + Vector3(0, 1.65, 0)
 			check(not game.player.camera.is_position_behind(officer_head), "the speaking officer is in front of the camera")
+			var forward: Vector3 = -game.player.camera.global_basis.z
+			forward.y = 0
+			check(forward.normalized().dot(-game.player.global_basis.z) > .9999 and is_zero_approx(game.player.camera.rotation.y), "patrol dialogue keeps WASD aligned with the view")
+			var before_step: Vector3 = game.player.position
+			Input.action_press("forward")
+			for frame in 5:
+				await physics_frame
+			Input.action_release("forward")
+			var moved: Vector3 = game.player.position - before_step
+			moved.y = 0
+			check(moved.length() > .04 and moved.normalized().dot(forward.normalized()) > .99, "W moves toward the officer after the camera turns")
 		if step == 8:
+			check(game.world.spotted, "spotting the coupe works during the ride")
 			check(placement_checked, "the visit includes the sister's walk to the tea table")
 			check(game.world.pastry_box.get_parent() == game.world and not game.world.pastry_lid.visible, "the same assortment is open on Grandma's tea table")
 			await approach(game.world.targets.gift, Vector3(0, 0.05, 1.3))
@@ -386,14 +412,21 @@ func run() -> void:
 	var faces := {}
 	var guards: Array = game.world.get_children().filter(func(child): return child is CharacterBody3D and child.get_script() == game.GuardScript)
 	for guard in guards:
-		for mesh in guard.visual.get_children():
-			if mesh is MeshInstance3D and mesh.mesh is QuadMesh:
-				var material: StandardMaterial3D = mesh.material_override
-				if material.albedo_texture != null:
-					faces[material.albedo_texture.resource_path] = true
-	check(guards.size() == 3 and faces.size() == 3, "three combat guards retain distinct uploaded face textures")
+		var head: MeshInstance3D = guard.visual.get_node("Head")
+		if head.mesh is ArrayMesh and head.material_override.albedo_texture != null:
+			faces[head.material_override.albedo_texture.resource_path] = true
+	check(guards.size() == 3 and faces.size() == 3, "three guards wear distinct supplied portraits")
 	game.player.set_gun_drawn(false)
 	check(game.player.empty_hands.visible and not game.player.weapon.visible, "holstering remains available after the story transition")
+	await approach(game.world.family_gate,Vector3(0,.05,-1.8))
+	game.interact()
+	await settle()
+	check(game.story_mode and game.world.stage == 16 and game.world.rules.detained and game.world.bakery.sealed, "return through the doors preserves the actual visit")
+	if game.story_mode:
+		await approach(game.world.targets.lane,Vector3(-1.5,.05,0))
+		game.interact()
+		await settle()
+		check(not game.story_mode and not game.player.gun_drawn, "re-entering the fight keeps the weapon holstered")
 	game.story_mode = true
 	game.restart_mission()
 	check(game.world.stage == 0 and game.world.rules.citations == 0, "restart resets story and enforcement state")

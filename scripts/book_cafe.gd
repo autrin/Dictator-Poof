@@ -3,10 +3,10 @@ extends Node3D
 const Props := preload("res://scripts/domestic_props.gd")
 const Person := preload("res://scripts/person_visual.gd")
 const BOOKS := [
-	["Shahnameh", "شاهنامه", "Ferdowsi", "فردوسی", "Kings, heroes, and the cost of power. An epic that helped carry Persian through a thousand years.", "شاهان، پهلوانان و بهای قدرت؛ حماسه‌ای که در زنده ماندن زبان فارسی نقش بزرگی داشته است."],
-	["Divan of Hafez", "دیوان حافظ", "Hafez", "حافظ", "Ghazals of love, hypocrisy, longing, and the pleasure of being alive.", "غزل‌هایی از عشق، ریا، اشتیاق و لذت زندگی."],
-	["Golestan", "گلستان", "Saadi", "سعدی", "Short tales and poetry about people: their kindness, vanity, wisdom, and contradictions.", "حکایت‌ها و شعرهایی دربارهٔ مهربانی، غرور، خرد و تناقض‌های انسان."],
-	["Rubaiyat", "رباعیات", "Omar Khayyam", "عمر خیام", "Quatrains questioning certainty and returning our attention to this brief life.", "رباعی‌هایی که یقین را به پرسش می‌کشند و به کوتاهی زندگی نگاه می‌کنند."]
+	["شاهنامه", "Shahnameh", "فردوسی", "Ferdowsi", "شاهان، پهلوانان و بهای فرمانروایی. سروده‌ای که هزار سال زبان پارسی را زنده نگه داشت.", "Kings, heroes, and the cost of power. An epic that helped carry Persian through a thousand years."],
+	["دیوان حافظ", "Divan of Hafez", "حافظ", "Hafez", "سروده‌هایی از دلدادگی، دورویی، دلتنگی و خوشی زندگی.", "Ghazals of love, hypocrisy, longing, and the pleasure of being alive."],
+	["گلستان", "Golestan", "سعدی", "Saadi", "داستان‌های کوتاه و سروده‌هایی از مهربانی، خودبینی، خرد و دوگانگی‌های ما.", "Short tales and poetry about people: their kindness, vanity, wisdom, and contradictions."],
+	["رباعیات", "Rubaiyat", "عمر خیام", "Omar Khayyam", "چهارپاره‌هایی که باورهای ما را به پرسش می‌کشند و کوتاهی زندگی را به یادمان می‌آورند.", "Quatrains questioning certainty and returning our attention to this brief life."]
 ]
 var game: Node3D
 var rules: RefCounted
@@ -99,7 +99,7 @@ func refresh_service() -> void:
 	refresh_language()
 
 func refresh_language() -> void:
-	var offset := 1 if game.language == "fa" else 0
+	var offset := 0 if game.language == "fa" else 1
 	for i in range(BOOKS.size()):
 		signs[i].text = BOOKS[i][offset].replace(" of ", "\nof ") + "\n\n" + BOOKS[i][2 + offset]
 	signs[4].text = game.localize("cafe_open" if is_open() else "cafe_closed")

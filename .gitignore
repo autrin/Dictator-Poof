@@ -3,6 +3,7 @@
 export_presets.cfg.tmp
 *.translation
 builds/
+/.cache/compat.dat
 *.tmp
 *.log
 .DS_Store

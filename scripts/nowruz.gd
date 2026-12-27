@@ -1,10 +1,12 @@
 extends Node3D
 ## Chapter state owns story progress; props, café policy and card rules are separate.
+const Vehicle := preload("res://scripts/vehicle.gd")
 const Props := preload("res://scripts/domestic_props.gd")
 const Person := preload("res://scripts/person_visual.gd")
 const Cafe := preload("res://scripts/book_cafe.gd")
 const DayRules := preload("res://scripts/day_rules.gd")
 const Life := preload("res://scripts/nowruz_life.gd")
+const Square := preload("res://scenes/sarv_square.tscn")
 const Neighborhood := preload("res://scripts/neighborhood.gd")
 const Decor := preload("res://scripts/home_decor.gd")
 const Interiors := preload("res://scripts/family_interiors.gd")
@@ -14,6 +16,7 @@ const Pastries := preload("res://scripts/pastry_art.gd")
 const Bakery := preload("res://scenes/pastry_shop.tscn")
 const SUNSET_MINUTE := 18 * 60 + 20
 const STEPS := ["wake", "blinds", "tv", "family", "car", "stop", "scarf", "pastry", "grandma", "sal", "help", "lunch", "cards", "home", "visits", "done", "lane"]
+var square: Node3D
 var neighborhood := Neighborhood.new()
 var game: Node3D
 var rules := DayRules.new()
@@ -29,6 +32,8 @@ var pastry_box: Node3D
 var pastry_lid: Node3D
 var bakery: Node3D
 var car: Node3D
+var coupe: Node3D
+var spotted := false
 var cafe: Node3D
 var sun: DirectionalLight3D
 var environment: WorldEnvironment
@@ -48,8 +53,7 @@ func _ready() -> void:
 	build_light()
 	add_child(neighborhood)
 	PoofShapes.box(self, Vector3(0, -0.21, -20), Vector3(44, 0.4, 62), Color("c1b397"), true)
-	for x in [-22.0, 22.0]:
-		PoofShapes.box(self, Vector3(x, 1.5, -20), Vector3(0.25, 3, 62), Color("b49c7d"), true)
+	PoofShapes.box(self, Vector3(22, 1.5, -20), Vector3(0.25, 3, 62), Color("b49c7d"), true)
 	for z in [-51.0, 11.0]:
 		PoofShapes.box(self, Vector3(0, 1.5, z), Vector3(44, 3, 0.25), Color("b49c7d"), true)
 	build_home(Vector3.ZERO, false)
@@ -58,23 +62,25 @@ func _ready() -> void:
 	build_bakery()
 	build_car()
 	build_lane_gate()
+	square = Square.instantiate()
+	add_child(square)
 	cafe = Cafe.new()
 	cafe.game = game
 	cafe.rules = rules
 	cafe.position = Vector3(13, 0, -18)
 	cafe.rotation.y = -PI / 2
 	add_child(cafe)
-	sister = person(Vector3(2, 0, 1), Color("427b88"), 1)
-	scarf = Person.sphere(sister.get_node("Gaze"), "Covering scarf", Vector3(0, 0.30, 0.035), Vector3(0.32, 0.21, 0.31), Color("bd8393"))
+	sister = person(Vector3(2, 0, 1), Color("427b88"), 1, Color("2d2120"), 0)
+	scarf = Person.sphere(sister.get_node("Gaze"), "Covering scarf", Vector3(0, 0.296, 0.04), Vector3(0.247, 0.147, 0.29), Color("bd8393"))
 	scarf.hide()
 	Person.remember_pose(sister)
 	family.append(sister)
-	family.append(person(Vector3(3.5, 0, 1.5), Color("ab6652"), 3))
-	family.append(person(Vector3(4.7, 0, 0.8), Color("75644f"), 0))
+	family.append(person(Vector3(3.5, 0, 1.5), Color("ab6652"), 3, Color("372529"), 2))
+	family.append(person(Vector3(4.7, 0, 0.8), Color("75644f"), 0, Color("463934"), 6))
 	var jackets := [Color("746b75"), Color("527572"), Color("a68163"), Color("716855"), Color("9c654c"), Color("637588")]
 	for i in range(6):
 		var hair := Color("998c80") if i in [0, 3] else Color("473633")
-		var relative := person(Vector3(-1 + (i % 3), 0, -42.5 + (-1.0 if i < 3 else 1.0)), jackets[i], i % 5, hair)
+		var relative := person(Vector3(-1 + (i % 3), 0, -42.5 + (-1.0 if i < 3 else 1.0)), jackets[i], [3,4,1,3,0,2][i], hair, [3,5,8,11,7,9][i])
 		if i == 3:
 			Person.reading_glasses(relative.get_node("Gaze"))
 		relative.rotation.y = PI if i < 3 else 0
@@ -141,6 +147,8 @@ func build_light() -> void:
 	environment.environment = Environment.new()
 	environment.environment.background_mode = Environment.BG_SKY
 	environment.environment.sky = sky
+	if OS.has_feature("web"):
+		environment.environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.environment.ambient_light_color = Color("d4dce4")
 	environment.environment.ambient_light_energy = 0.3
@@ -150,7 +158,7 @@ func build_light() -> void:
 	sun.rotation_degrees = Vector3(-38, -28, 0)
 	sun.light_color = Color("fff3df")
 	sun.light_energy = 0.55
-	sun.shadow_enabled = true
+	sun.shadow_enabled = not OS.has_feature("web")
 	sun.directional_shadow_max_distance = 80
 	add_child(sun)
 
@@ -339,64 +347,11 @@ func set_out_pastries() -> void:
 	pastry_lid.hide()
 
 func build_car() -> void:
-	car = Node3D.new()
+	car = Vehicle.new(Vehicle.SEDAN,Vector3(5.5,0,-9))
 	add_child(car)
-	car.position = Vector3(5.5, 0, -9)
-	car.name = "Family car"
-	var body := AnimatableBody3D.new()
-	body.name = "Car collider"
-	body.sync_to_physics = false
-	body.collision_layer = 1
-	body.collision_mask = 0
-	car.add_child(body)
-	var collision := CollisionShape3D.new()
-	var bounds := BoxShape3D.new()
-	bounds.size = Vector3(1.75, 1.5, 3.7)
-	collision.shape = bounds
-	collision.position.y = 0.9
-	body.add_child(collision)
-	PoofShapes.box(car, Vector3(0, 0.58, 0), Vector3(1.75, 0.63, 3.7), Color("dfd9c7"))
-	PoofShapes.box(car, Vector3(0, 1.62, 0.1), Vector3(1.65, 0.08, 2.1), Color("dfd9c7"))
-	for x in [-0.78, 0.78]:
-		for z in [-0.95, 0.15, 1.1]:
-			PoofShapes.box(car, Vector3(x, 1.24, z), Vector3(0.06, 0.72, 0.06), Color("dfd9c7"))
-		for z in [-0.4, 0.68]:
-			PoofShapes.box(car, Vector3(x, 0.91, z), Vector3(0.06, 0.11, 0.93), Color("d4cbb7"))
-	for z in [-0.98, 1.13]:
-		var glass := PoofShapes.box(car, Vector3(0, 1.26, z), Vector3(1.5, 0.61, 0.015), Color(0.48, 0.67, 0.68, 0.16))
-		glass.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	PoofShapes.box(car, Vector3(0, 0.99, -0.8), Vector3(1.4, 0.13, 0.3), Color("444b49"))
-	var steering := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.14
-	ring.outer_radius = 0.17
-	steering.mesh = ring
-	steering.material_override = PoofShapes.material(Color("303634"))
-	steering.position = Vector3(-0.4, 1.09, -0.65)
-	steering.rotation.x = 0.9
-	car.add_child(steering)
-	var wheels: Array[Node3D] = []
-	for x in [-0.85, 0.85]:
-		for z in [-1.15, 1.15]:
-			var wheel := Props.round_shape(car, Vector3(x, 0.35, z), 0.32, 0.17, Color("303334"))
-			wheel.rotation.z = PI / 2
-			var rim := Props.round_shape(wheel, Vector3(0,-signf(x)*0.088,0), .205, .024, Color("858886"))
-			for spoke in 3:
-				var bar := PoofShapes.box(rim, Vector3.ZERO, Vector3(.36,.032,.045), Color("cdd0cd"))
-				bar.rotation.y = spoke * PI / 3
-			wheels.append(wheel)
-			PoofShapes.box(car, Vector3(x,.72,z*.44+.22), Vector3(.095,.045,.22), Color("545552"))
-		PoofShapes.box(car, Vector3(x,.43,0), Vector3(.09,.065,1.66), Color("42494a"))
-		PoofShapes.box(car, Vector3(x*1.11,1.03,-.74), Vector3(.27,.14,.19), Color("444849"))
-		PoofShapes.box(car, Vector3(x*.76,.72,1.86), Vector3(.39,.17,.045), Color("912524"), false, .35)
-	for z in [-1.85,1.85]:
-		PoofShapes.box(car, Vector3(0,.39,z), Vector3(1.76,.15,.12), Color("4a5153"))
-		PoofShapes.box(car, Vector3(0,.56,z*1.015), Vector3(.48,.14,.04), Color("e6e5d8"))
-	for y in [.69,.75,.81]:
-		PoofShapes.box(car, Vector3(0,y,-1.86), Vector3(.73,.04,.04), Color("393c3e"))
-	car.set_meta("wheels", wheels)
-	for x in [-0.58, 0.58]:
-		PoofShapes.box(car, Vector3(x, 0.72, -1.86), Vector3(0.35, 0.2, 0.04), Color("eee5b8"))
+	coupe = Vehicle.new(Vehicle.COUPE,Vector3(7.48,0,-28.7),PI)
+	add_child(coupe)
+	add_child(Vehicle.new(Vehicle.CLASSIC,Vector3(-10.25,0,-35.8)))
 
 func build_lane_gate() -> void:
 	# A lit street gate marks the scene boundary; its note introduces the raid.
@@ -436,11 +391,11 @@ func target(key: String, at: Vector3) -> void:
 	add_child(node)
 	targets[key] = node
 
-func person(at: Vector3, clothes: Color, style: int, hair := Color("3b302e")) -> Node3D:
+func person(at: Vector3, clothes: Color, style: int, hair := Color("3b302e"), portrait := -1) -> Node3D:
 	var node := Node3D.new()
 	add_child(node)
 	node.position = at
-	Person.build(node, clothes, Color("c4977b"), hair, style)
+	Person.build(node, clothes, Color("c4977b"), hair, style,false,false,portrait)
 	Person.articulate_head(node)
 	return node
 
@@ -461,7 +416,14 @@ func spawn_player() -> void:
 	game.player.set_gun_drawn(false)
 	game.player.flashlight.hide()
 
+func in_market() -> bool:
+	return is_instance_valid(game.player) and game.player.position.x < -22 and stage > 0 and not life.busy()
+
 func objective() -> String:
+	if STEPS[stage] == "lane" and not game.other_side.is_empty() and not in_market():
+		return game.localize("resume_lane")
+	if in_market():
+		return game.localize(square.task_key())
 	if life.trip != "":
 		return game.localize("trip_" + life.trip)
 	return game.localize("action_" + STEPS[stage])
@@ -470,13 +432,14 @@ func bearing() -> String:
 	if stage == 0 or movement_locked() or life.busy() or cafe.seated:
 		return ""
 	var target_pos: Vector3 = targets[STEPS[stage]].global_position
+	if in_market():
+		target_pos = square.destination()
 	var local: Vector3 = game.player.to_local(target_pos)
 	var distance := Vector2(local.x, local.z).length()
 	if distance < 2.5:
 		return ""
-	var arrows := ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"]
 	var sector := posmod(roundi(atan2(local.x, -local.z) / (PI / 4)), 8)
-	return "     ·     " + game.localize("objective_bearing") % [arrows[sector], roundi(distance)]
+	return "     ·     " + game.localize("objective_bearing") % [game.localize("bearing_%d" % sector), roundi(distance)]
 
 func photo_subject() -> int:
 	if movement_locked() or life.busy() or cafe.seated:
@@ -497,9 +460,23 @@ func take_photo() -> void:
 	game.play_tone(720, 0.06, 0.09)
 	game.save_progress()
 
+func spotting() -> bool:
+	return life.trip_phase == "driving" and life.trip == "grandma" and not spotted
+
+func coupe_in_sight() -> bool:
+	var camera: Camera3D = game.player.camera
+	var eye := camera.global_position
+	var target := coupe.global_position + Vector3.UP * .88
+	if not camera.is_position_in_frustum(target) or eye.direction_to(target).dot(-camera.global_basis.z) < .94:
+		return false
+	var own: PhysicsBody3D = car.get_node("Car collider")
+	var query := PhysicsRayQueryParameters3D.create(eye,target,1,[own.get_rid(),game.player.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return not hit.is_empty() and coupe.is_ancestor_of(hit.collider)
+
 func prompt() -> String:
 	if life.trip_phase == "driving":
-		return ""
+		return game.localize("spot_car") if spotting() else ""
 	if life.busy():
 		return game.localize("scene_wait")
 	if stage == 0:
@@ -508,9 +485,16 @@ func prompt() -> String:
 		return "[E]  " + objective()
 	if pastry_box.visible and not pastry_lid.visible and game.near_and_visible(targets.gift):
 		return game.localize("pastry_offer")
+	var action: String = square.action()
+	if action != "":
+		return "[E]  " + game.localize(action)
 	return cafe.prompt()
 
 func interact() -> void:
+	if spotting():
+		spotted = coupe_in_sight()
+		game.notify("spot_win" if spotted else "spot_retry", 3.2 if spotted else .9)
+		return
 	if leaving or bakery.packing or life.busy() or transition_left > 0 or (is_instance_valid(cards) and cards.visible):
 		return
 	if stage == 0 or game.near_and_visible(targets[STEPS[stage]]):
@@ -518,7 +502,11 @@ func interact() -> void:
 	elif pastry_box.visible and not pastry_lid.visible and game.near_and_visible(targets.gift):
 		game.notify(bakery.reaction(), 9)
 	else:
-		cafe.interact()
+		var action: String = square.action()
+		if action != "":
+			square.interact(action)
+		else:
+			cafe.interact()
 
 func advance() -> void:
 	var step: String = STEPS[stage]
@@ -542,7 +530,7 @@ func advance() -> void:
 			life.walk_to_car(true)
 		"stop":
 			speaker.show()
-			game.player.camera.look_at(officer.global_position + Vector3(0, 1.65, 0))
+			game.player.face_direction(officer.global_position + Vector3.UP * 1.65 - game.player.camera.global_position)
 		"scarf":
 			speaker.hide()
 			scarf.show()
@@ -571,11 +559,44 @@ func advance() -> void:
 			return
 	complete_step()
 
-func open_cards() -> void:
+func return_from_lane(first_visit: bool) -> void:
+	# Direct Night Mission starts have no family snapshot. Set up the same
+	# dinner visit as the story route, without replaying its cutscenes.
+	if first_visit:
+		blinds.hide()
+		scarf.show()
+		life.dismiss_patrol(false)
+		life.park_at("visits")
+		for i in family.size():
+			family[i].position = Life.family_room_spot(i,false)
+		bakery.pack_assortment([1,0,2,1] as Array[int])
+		set_out_pastries()
+		serving.show()
+		rules.minute = 21 * 60
+		stage = STEPS.find("lane")
+		update_time()
+	teleport(Vector3(19.4,.05,-29), Vector3(10,1,-23))
+	apply_language()
+
+func enter_square() -> void:
+	blinds.hide()
+	stage = STEPS.find("car")
+	life.walk_to_car(true)
+	teleport(Vector3(-24, .05, -20), Vector3(-44, 1.5, -20))
+	game.notify("sarv_hint_0", 7)
+	apply_language()
+
+func open_cards(quick_match := false) -> void:
 	cards = Hokm.new()
 	cards.game = game
 	game.hud.add_child(cards)
-	cards.finished.connect(finish_cards)
+	if quick_match:
+		cards.partners = true
+		cards.leave_label = "hokm_back"
+		cards.refresh()
+		cards.finished.connect(game.return_to_title, CONNECT_DEFERRED)
+	else:
+		cards.finished.connect(finish_cards)
 
 func complete_step() -> void:
 	stage = mini(stage + 1, STEPS.size() - 1)
@@ -601,6 +622,7 @@ func teleport(at: Vector3, look: Vector3) -> void:
 func update_time() -> void:
 	var night := rules.minute >= SUNSET_MINUTE
 	neighborhood.set_night(night)
+	square.set_night(night)
 	sun.light_energy = 0.025 if night else 0.55
 	environment.environment.ambient_light_energy = 0.12 if night else 0.3
 	var sky_mat: ProceduralSkyMaterial = environment.environment.sky.sky_material
@@ -630,7 +652,7 @@ func apply_language() -> void:
 	for entry in labels:
 		entry.label.text = game.localize(entry.key)
 	if is_instance_valid(marker):
-		marker.text = "◇  " + (game.localize("lane_sign") if stage >= 15 else objective())
+		marker.text = "◇  " + (game.localize("lane_sign") if stage >= 15 else game.localize("action_" + STEPS[stage]))
 		marker.position = targets[STEPS[stage]].position + Vector3(0, 2.25, 0)
 		marker.visible = stage > 0 and not bakery.packing
 	if is_instance_valid(life):

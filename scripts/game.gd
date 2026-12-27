@@ -11,9 +11,12 @@ const Nowruz := preload("res://scripts/nowruz.gd")
 const StoryText := preload("res://scripts/nowruz_text.gd")
 const Profiles := preload("res://scripts/player_profiles.gd")
 const RunState := preload("res://scripts/run_state.gd")
+var guest_only: bool = ProjectSettings.get_setting("application/config/guest_only", false)
 var profiles := Profiles.new()
 var profile_id := ""
 var profile_name := ""
+var other_side: Dictionary = {}
+var patrol_start := 0
 var keepsakes: Array[int] = []
 var save_left := 5.0
 var save_failed := false
@@ -57,9 +60,13 @@ var sound_cache: Dictionary = {}
 var navigation := AStarGrid2D.new()
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		get_viewport().size_changed.connect(fit_web_view)
+		fit_web_view()
 	get_tree().auto_accept_quit = false
 	load_settings()
-	profiles.refresh()
+	if not guest_only:
+		profiles.refresh()
 	configure_input()
 	music = BackgroundMusic.new()
 	add_child(music)
@@ -68,6 +75,36 @@ func _ready() -> void:
 	hud = HudScript.new()
 	hud.game = self
 	add_child(hud)
+	if DisplayServer.is_touchscreen_available() or OS.has_feature("web_android") or OS.has_feature("web_ios"):
+		var touch := preload("res://scripts/touch_controls.gd").new()
+		touch.name = "Touch"
+		touch.game = self
+		hud.add_child(touch)
+
+var web_quality := 1.0
+var sample_time := 0.0
+var sample_frames := 0
+
+func adjust_web_resolution(delta: float) -> void:
+	# Hysteresis avoids oscillating when the frame rate is near the target.
+	sample_time += delta
+	sample_frames += 1
+	if sample_time < 2:
+		return
+	var fps := sample_frames / sample_time
+	sample_frames = 0
+	sample_time = 0
+	var old := web_quality
+	if fps < 32:
+		web_quality = maxf(.68,web_quality-.12)
+	elif fps > 53:
+		web_quality = minf(1,web_quality+.06)
+	if old != web_quality:
+		fit_web_view()
+
+func fit_web_view() -> void:
+	var viewport := get_window()
+	viewport.scaling_3d_scale = clampf(web_quality * 1280.0 / maxf(1280,viewport.size.x),.25,1.0)
 
 func configure_input() -> void:
 	var keys := {"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D,
@@ -118,6 +155,15 @@ func build_run() -> void:
 	if not story_mode:
 		world.late_night = late_night
 	add_child(world)
+	if OS.has_feature("web"):
+		# Skip distant tabletop objects and trim. Keep walls and landmarks.
+		for part: MeshInstance3D in world.find_children("*", "MeshInstance3D", true, false):
+			var parent := part.get_parent()
+			if parent is Skeleton3D or parent.has_meta("standing_pose") or parent.name == "Gaze":
+				continue
+			var size := (part.global_transform * part.get_aabb()).size.length()
+			if size < 1.5:
+				part.visibility_range_end = clampf(size * 48.0, 14.0, 48.0)
 	if not story_mode:
 		build_navigation()
 	effects = Node3D.new()
@@ -176,7 +222,19 @@ func start_or_resume() -> void:
 	if story_mode and world.life.trip_phase == "driving":
 		player.empty_hands.hide()
 
-func begin_profile(display_name: String, night: bool) -> void:
+func begin_profile(display_name: String, night: bool, unsaved := false) -> void:
+	patrol_start = 0
+	var reuse := not started and story_mode == (not night) and not late_night
+	if guest_only or unsaved:
+		story_mode = not night
+		late_night = false
+		keepsakes.clear()
+		other_side = {}
+		if not reuse:
+			build_run()
+		hud.apply_language()
+		start_or_resume()
+		return
 	var problem := profiles.create_name_error(display_name)
 	if problem != "":
 		hud.show_profile_error(problem)
@@ -185,7 +243,9 @@ func begin_profile(display_name: String, night: bool) -> void:
 	story_mode = not night
 	late_night = false
 	keepsakes.clear()
-	build_run()
+	other_side = {}
+	if not reuse:
+		build_run()
 	profile_id = profiles.new_id()
 	profile_name = display_name.strip_edges()
 	started = true
@@ -200,11 +260,21 @@ func begin_profile(display_name: String, night: bool) -> void:
 	hud.apply_language()
 	start_or_resume()
 
+func start_square() -> void:
+	begin_profile("", false, true)
+	world.enter_square()
+
+func start_partners() -> void:
+	begin_profile("", false, true)
+	world.open_cards(true)
+
 func load_profile(id: String) -> void:
 	var entry: Dictionary = profiles.entries[id]
 	var data: Dictionary = entry.run
 	profile_id = id
 	profile_name = entry.name
+	other_side = data.get("other_side", {})
+	patrol_start = data.get("patrol_start",0)
 	story_mode = data.story
 	late_night = data.late
 	build_run()
@@ -231,8 +301,10 @@ func return_to_title() -> void:
 	story_mode = true
 	late_night = false
 	keepsakes.clear()
+	other_side = {}
 	build_run()
-	profiles.refresh()
+	if not guest_only:
+		profiles.refresh()
 	hud.populate_profiles()
 	hud.show_menu("title")
 
@@ -248,11 +320,17 @@ func quit_game() -> void:
 		hud.confirm_quit.popup_centered()
 
 func restart_mission() -> void:
+	if story_mode:
+		other_side = {}
+	else:
+		patrol_start = (patrol_start+3)%GuardScript.Portraits.FITS.size()
 	build_run()
 	start_or_resume()
 	save_progress()
 
 func start_night(after_visit: bool = false) -> void:
+	if not after_visit:
+		other_side = {}
 	if story_mode and is_instance_valid(world.cards):
 		world.cards.free()
 	story_mode = false
@@ -271,8 +349,35 @@ func finish_visit(chapter_id: int) -> void:
 		return
 	if world.stage != world.STEPS.size() - 1:
 		return
-	start_night(true)
-	notify("lane_arrival", 14)
+	if other_side.is_empty():
+		other_side = RunState.capture_current(self)
+		start_night(true)
+		notify("lane_arrival", 14)
+	else:
+		cross_gate(chapter_id)
+
+func cross_gate(origin_id: int) -> void:
+	if not active or world.get_instance_id() != origin_id or (ended and not victory):
+		return
+	var destination := other_side
+	other_side = RunState.capture_current(self)
+	story_mode = not story_mode
+	late_night = destination.get("late", false)
+	build_run()
+	if not destination.is_empty():
+		RunState.restore(self, destination)
+		keepsakes.assign(other_side.album)
+	if story_mode:
+		world.return_from_lane(destination.is_empty())
+	else:
+		player.position = Vector3(0,.05,21.8)
+		player.rotation.y = 0
+		player.camera.rotation = Vector3.ZERO
+	player.velocity = Vector3.ZERO
+	notification_left = 0
+	hud.apply_language()
+	start_or_resume()
+	save_progress()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("album") and not event.is_echo() and started and (not ended or victory):
@@ -352,6 +457,8 @@ func refresh_message() -> void:
 
 func _process(delta: float) -> void:
 	if active:
+		if OS.has_feature("web"):
+			adjust_web_resolution(delta)
 		run_time += delta
 		if profile_id != "":
 			save_left -= delta
@@ -388,6 +495,8 @@ func near_and_visible(target: Node3D) -> bool:
 	return result.is_empty() or target.is_ancestor_of(result.collider)
 
 func interaction_prompt() -> String:
+	if not story_mode and near_and_visible(world.family_gate):
+		return localize("leave_lane")
 	if notification_left > 0.0:
 		return message_text
 	if story_mode:
@@ -415,6 +524,9 @@ func interact() -> void:
 		return
 	if story_mode:
 		world.interact()
+		return
+	if near_and_visible(world.family_gate):
+		call_deferred("cross_gate",world.get_instance_id())
 		return
 	if world.cafe.interact():
 		return
@@ -510,6 +622,8 @@ func play_tone(frequency: float, duration: float, volume: float) -> void:
 	audio_player.play()
 
 func load_settings() -> void:
+	if guest_only:
+		return
 	var config := ConfigFile.new()
 	if config.load("user://settings.cfg") == OK:
 		var saved_language := str(config.get_value("preferences", "language", "en"))
@@ -520,6 +634,8 @@ func load_settings() -> void:
 		sensitivity = clampf(float(config.get_value("preferences", "sensitivity", 0.002)), 0.0005, 0.006)
 
 func save_settings() -> void:
+	if guest_only:
+		return
 	var config := ConfigFile.new()
 	config.set_value("preferences", "blood", blood_enabled)
 	config.set_value("preferences", "sound", sound_enabled)
