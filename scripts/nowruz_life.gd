@@ -8,6 +8,7 @@ const DOOR_LANES := [2.65, 3.38, 4.11]
 const Drive := preload("res://scripts/family_drive.gd")
 var reverse_samples := 0
 var drive_speed := 0.0
+const BACK_SEAT := Vector3(.214,.05,.65)
 const PATROL_PARKED_Z := -22.8
 var chapter: Node3D
 var motion := Motion.new()
@@ -32,7 +33,7 @@ func _ready() -> void:
 	van.rotation.y = PI
 	van.get_node("Patrol sign").text = chapter.game.localize("van_sign")
 	for i in range(2):
-		var actor := Patrol.officer(chapter)
+		var actor := Patrol.officer(chapter,i)
 		actor.position = Vector3(-7.2 - i * 0.85, 0, -28)
 		actor.hide()
 		actor.get_node("Body collider").collision_layer = 0
@@ -98,23 +99,22 @@ func board() -> void:
 		actor.rotation = Vector3.ZERO
 		Person.sit(actor)
 		actor.get_node("Body collider").collision_layer = 0
-		if i == 2:
-			for side in ["Left", "Right"]:
-				actor.get_node(side + " arm").rotation.x = 0.7
-				actor.get_node(side + " arm/Forearm").rotation.x = 1.9
 	var player: Node3D = chapter.game.player
 	player.collision_layer = 0
 	player.velocity = Vector3.ZERO
 	player.rotation.y = chapter.car.rotation.y
+	player.position = chapter.car.to_global(BACK_SEAT)
 	player.camera.rotation = Vector3.ZERO
-	player.camera.position.y = 1.3
+	player.camera.position.y = 1.326
 	player.empty_hands.hide()
 	reverse_samples = Drive.plan(road, trip)
 	drive_speed = 0.75
 	trip_phase = "driving"
-	chapter.game.notify("family_driving", 5)
+	if not chapter.spotting():
+		chapter.game.notify("family_driving", 5)
 
 func park_at(destination: String) -> void:
+	chapter.car.travel(0,0,1)
 	chapter.car.position = Drive.PARKING[destination]
 	chapter.car.rotation.y = PI if destination == "home" else 0.0
 
@@ -257,10 +257,13 @@ func drive(delta: float) -> void:
 				drive_speed = 0
 				break
 	car.rotation.y = lerp_angle(old_angle, desired, 1.0 - exp(-14.0 * delta))
-	chapter.game.player.position = car.to_global(Vector3(0.4, 0.05, 0.65))
+	chapter.game.player.position = car.to_global(BACK_SEAT)
 	chapter.game.player.rotation.y += angle_difference(old_angle, car.rotation.y)
-	for wheel in car.get_meta("wheels"):
-		wheel.rotate_object_local(Vector3.UP, (-roll if reversing else roll) / 0.32)
+	car.travel(-roll if reversing else roll, angle_difference(old_angle,car.rotation.y),delta)
+	var driver: Node3D = chapter.family[2]
+	for side in ["Left","Right"]:
+		var grip := Vector3(-.15 if side == "Left" else .15,0,0)
+		reach(driver.get_node(side+" arm"),driver.to_local(car.steering.to_global(grip)),Vector2(.33,0))
 	if road.is_empty():
 		drive_speed = 0
 		disembark(trip)

@@ -15,6 +15,10 @@ var game: Node
 var leave_label := "hokm_leave"
 var rules := Rules.new()
 var board := Cloth.new()
+var partners := false
+var revealed := -1
+var mode_button: Button
+var reveal_button: Button
 var hand := Control.new()
 var trick := Control.new()
 var actions := HBoxContainer.new()
@@ -81,6 +85,23 @@ func _ready() -> void:
 	next_button.size = Vector2(237, 50)
 	next_button.pressed.connect(next_trick)
 	board.add_child(next_button)
+	mode_button = table_button("")
+	mode_button.position = Vector2(60, 518)
+	mode_button.size = Vector2(222, 42)
+	board.add_child(mode_button)
+	mode_button.pressed.connect(func():
+		if game.active and rules.trump < 0:
+			partners = not partners
+			revealed = -1
+			refresh())
+	reveal_button = table_button("")
+	reveal_button.position = Vector2(560, 560)
+	reveal_button.size = Vector2(456, 58)
+	board.add_child(reveal_button)
+	reveal_button.pressed.connect(func():
+		if game.active and human_turn():
+			revealed = rules.turn
+			refresh())
 	rules.deal(randi())
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	refresh()
@@ -118,6 +139,9 @@ func table_button(words: String) -> Button:
 	button.add_theme_color_override("font_focus_color", INK)
 	return button
 
+func human_turn() -> bool:
+	return rules.turn == 0 or (partners and rules.turn == 2)
+
 func refresh() -> void:
 	if not is_instance_valid(heading):
 		return
@@ -125,31 +149,42 @@ func refresh() -> void:
 	heading.text = game.localize("hokm_title")
 	help.text = game.localize("hokm_rules")
 	for team in range(2):
-		scores[team].text = game.localize("hokm_team_%d" % team) % rules.scores[team]
+		scores[team].text = game.localize("hokm_partners" if partners and team == 0 else "hokm_team_%d" % team) % rules.scores[team]
 		for i in range(7):
 			tallies[team].get_child(i).color = RUST if i < rules.scores[team] else Color("cebea1")
 	var choosing := rules.trump < 0
 	trump.text = game.localize("hokm_trump") % ("—" if choosing else suit_name(rules.trump))
 	actions.visible = choosing
+	mode_button.visible = choosing and leave_label != "hokm_back"
+	mode_button.text = game.localize("hokm_single" if partners else "hokm_pair")
+	reveal_button.visible = partners and not choosing and human_turn() and revealed != rules.turn and rules.trick.size() < 4 and not rules.finished()
+	reveal_button.text = game.localize("hokm_reveal") % (1 if rules.turn == 0 else 2)
 	var active_seat := rules.winner() if rules.trick.size() == 4 else rules.turn
 	for i in range(4):
 		actions.get_child(i).tooltip_text = suit_name(i)
 		actions.get_child(i).accessibility_name = suit_name(i)
 		seats[i].text = game.localize("seat_%d" % i)
+		if partners and i in [0, 2]:
+			seats[i].text = game.localize("hokm_player") % (1 if i == 0 else 2)
 		seats[i].add_theme_color_override("font_color", GOLD if i == active_seat else PAPER)
-	var legal := rules.legal_cards(0)
+	var legal := rules.legal_cards(2 if partners and rules.turn == 2 else 0)
 	draw_hand(legal)
 	draw_trick()
 	next_button.visible = rules.trick.size() == 4 or rules.finished()
 	next_button.text = game.localize(leave_label if rules.finished() else "hokm_next")
 	status.text = turn_prompt(legal)
+	if reveal_button.visible:
+		status.text = game.localize("hokm_pass") % (1 if rules.turn == 0 else 2)
 
 func draw_hand(legal: Array) -> void:
 	clear_cards(hand)
-	var my_turn := rules.trump >= 0 and not rules.finished() and rules.turn == 0 and rules.trick.size() < 4
-	var count: int = rules.hands[0].size()
+	if partners and rules.trump >= 0 and (revealed != rules.turn or not human_turn() or rules.trick.size() == 4 or rules.finished()):
+		return
+	var seat := 2 if partners and rules.turn == 2 else 0
+	var my_turn := rules.trump >= 0 and not rules.finished() and human_turn() and rules.trick.size() < 4
+	var count: int = rules.hands[seat].size()
 	for i in range(count):
-		var value: int = rules.hands[0][i]
+		var value: int = rules.hands[seat][i]
 		var offset := i - (count - 1) * 0.5
 		var face := put_card(hand, value, Vector2(788 + offset * 61, 602 + offset * offset * 0.50),
 			not my_turn or not legal.has(value))
@@ -178,7 +213,7 @@ func turn_prompt(legal: Array) -> String:
 		return game.localize("hokm_won" if rules.scores[0] >= 7 else "hokm_lost")
 	if rules.trick.size() == 4:
 		return game.localize("hokm_winner") % seats[rules.winner()].text
-	if rules.turn != 0:
+	if not human_turn():
 		return game.localize("hokm_turn") % seats[rules.turn].text
 	if rules.trick.is_empty():
 		return game.localize("hokm_lead")
@@ -214,8 +249,10 @@ func choose(suit: int) -> void:
 		refresh()
 
 func play(value: int) -> void:
-	if game.active and rules.play(0, value):
-		show_play(0)
+	var seat := rules.turn
+	if game.active and human_turn() and (not partners or revealed == seat) and rules.play(seat, value):
+		revealed = -1
+		show_play(seat)
 
 func show_play(seat: int) -> void:
 	refresh()
@@ -229,7 +266,7 @@ func _process(delta: float) -> void:
 		return
 	if is_instance_valid(sliding_card):
 		sliding_card.position = sliding_card.position.move_toward(slide_to, delta * 320)
-	if rules.trump < 0 or rules.finished() or rules.turn == 0 or rules.trick.size() == 4:
+	if rules.trump < 0 or rules.finished() or human_turn() or rules.trick.size() == 4:
 		return
 	wait_left -= delta
 	if wait_left <= 0:

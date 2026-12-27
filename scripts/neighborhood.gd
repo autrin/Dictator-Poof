@@ -24,25 +24,31 @@ func _ready() -> void:
 	add_child(pavement)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1403
-	for side in [-1, 1]:
-		for i in 7:
-			var origin := Vector3(side * 22.15, 0, -48 + i * 9)
-			apartment(Transform3D(Basis(Vector3.UP, -side * PI / 2), origin), rng)
-		for i in 5:
-			var origin := Vector3(-18 + i * 9, 0, -20 + side * 31.15)
-			apartment(Transform3D(Basis(Vector3.UP, PI if side == 1 else 0.0), origin), rng)
-	for at in [Vector3(11.4,0,-12), Vector3(11.4,0,-26), Vector3(-12,0,-24), Vector3(-2,0,-24)]:
-		streetlight(at)
 	var matte := StandardMaterial3D.new()
 	matte.vertex_color_use_as_albedo = true
-	batch("Masonry and railings", solids, matte, colors)
+	for side in [-1, 1]:
+		for i in 7:
+			var origin := Vector3((-67.15 if side == -1 else 22.15), 0, -48 + i * 9)
+			apartment(Transform3D(Basis(Vector3.UP, -side * PI / 2), origin), rng)
+		flush_blocks(matte)
+		for i in range(-5,5):
+			var origin := Vector3(-18 + i * 9, 0, -20 + side * 31.15)
+			apartment(Transform3D(Basis(Vector3.UP, PI if side == 1 else 0.0), origin), rng)
+		flush_blocks(matte)
+	for at in [Vector3(11.4,0,-12), Vector3(11.4,0,-26), Vector3(-12,0,-24), Vector3(-2,0,-24)]:
+		streetlight(at)
+	flush_blocks(matte)
 	lit_windows.albedo_color = Color("50646a")
 	lit_windows.emission = Color("ffbc70")
+	set_night(false)
+
+# Separate street fronts let the camera discard whole rows behind the player.
+func flush_blocks(matte: Material) -> void:
+	batch("Masonry and railings", solids, matte, colors)
 	batch("Occupied flats", windows, lit_windows, [])
 	solids.clear()
 	colors.clear()
 	windows.clear()
-	set_night(false)
 
 func batch(title: String, parts: Array[Transform3D], material: Material, tint: Array) -> void:
 	var group := MultiMesh.new()

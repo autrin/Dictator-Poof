@@ -124,7 +124,7 @@ func build_people() -> void:
 		guest.position = GUEST_POSITIONS[i]
 		guest.set_meta("line_key", "party_guest_%d" % i)
 		add_child(guest)
-		PersonVisual.build(guest, clothes[i], skin[i], hair[i], i % 5)
+		PersonVisual.build(guest, clothes[i], skin[i], hair[i], i % 5, false, false, [4,1,9,2,5,8][i])
 		if i == 3 or i == 5:
 			held_cups[i] = make_cup(guest, Vector3(0.4, 0.62, -0.06))
 		var bubble := PoofShapes.label(guest, Vector3(0, 2.25, 0), "", Color("ffe0ac"), 20)

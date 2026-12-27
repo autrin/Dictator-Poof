@@ -67,10 +67,11 @@ func make_person(clothes: Color, woman: bool, officer: bool, index: int) -> Node
 	add_child(person)
 	PersonVisual.build(person, clothes, Color("b48969"),
 		[Color("292b2b"), Color("4c3731"), Color("25252b"), Color("614235")][index],
-		index % 5, woman, not woman and not officer)
+		1 if woman else 0, woman, not woman and not officer,
+		[5,6,12,13][index] if officer else [4,8,14,1][index], 12 if officer else -1)
 	if officer:
 		(person.get_node("Body collider") as AnimatableBody3D).collision_layer = 0
-		PoofShapes.box(person, Vector3(0, 1.82, 0), Vector3(0.44, 0.14, 0.4), UNIFORM.darkened(0.3))
+		PersonVisual.sphere(person,"Cap",Vector3(0,1.834,0),Vector3(.24,.11,.29),UNIFORM.darkened(.3))
 	return person
 
 func sphere(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> MeshInstance3D:

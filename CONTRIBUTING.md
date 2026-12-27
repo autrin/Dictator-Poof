@@ -6,7 +6,7 @@ your fork, and submit a pull request to this repository. Collaborators with
 write access may create a branch here directly. Do not change the default
 branch directly.
 
-Run the import and integration commands in the README. Manually verify any
+Run the relevant Godot scripts in `tests/` with `--headless --script`. Manually verify any
 changes to movement, input, menus, aiming, or lighting. Include the Godot
 version and what you checked in your pull request.
 

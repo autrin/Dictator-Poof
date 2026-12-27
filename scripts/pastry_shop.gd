@@ -41,7 +41,7 @@ func _ready() -> void:
 			language = "fa"
 		var sun := DirectionalLight3D.new()
 		sun.rotation_degrees = Vector3(-54, -26, 0)
-		sun.shadow_enabled = true
+		sun.shadow_enabled = not OS.has_feature("web")
 		sun.light_energy = 0.83
 		add_child(sun)
 		open()
@@ -72,7 +72,7 @@ func build_counter() -> void:
 		for j in range(3):
 			var lozenge := PoofShapes.box(signboard, Vector3(side * (0.86 + j * 0.106), 0, 0.05), Vector3.ONE * (0.062 if j == 1 else 0.032), BRASS)
 			lozenge.rotation.z = PI / 4
-	var sign_label := PoofShapes.label(signboard, Vector3(0, 0.01, 0.055), "قنادی بهار", Art.PAPER, 86)
+	var sign_label := PoofShapes.label(signboard, Vector3(0, 0.01, 0.055), "شیرینی‌فروشی بهار", Art.PAPER, 86)
 	sign_label.font = FONT
 	sign_label.outline_size = 0
 	sign_label.pixel_size = 0.0045

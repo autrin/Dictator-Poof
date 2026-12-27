@@ -47,7 +47,7 @@ func run() -> void:
 	game.interact()
 	check(game.message_text.contains("authorities") and game.interaction_prompt() == game.message_text, "host warns the player to keep the party private")
 	game.set_language("fa", false)
-	check(game.message_text.contains("حکومت") and house.sign.text == "خانهٔ مهتاب", "party conversation and house sign switch to Persian")
+	check(game.message_text.contains("گشت") and house.sign.text == "خانهٔ مهتاب", "party conversation and house sign switch to Persian")
 	game.set_language("en", false)
 	var guard: CharacterBody3D
 	for child in game.world.get_children():

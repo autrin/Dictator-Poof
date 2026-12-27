@@ -120,6 +120,34 @@ func run() -> void:
 	reload_from_disk()
 	check(game.profile_id == night_id and night_id != first_id and game.keepsakes.is_empty(), "latest profile selected on relaunch, collections stay independent")
 	check(not game.story_mode and game.relays[1].online and game.relays_online == 1 and game.player.health == 64 and game.player.ammo == 5 and not game.player.gun_drawn and game.guards_defeated == 1, "lane resources, power and defeated guard restore")
+	# Simulate the former camera-only turn and verify old saves realign on load.
+	game.player.camera.rotation = Vector3(.12,.76,0)
+	var view: Vector3 = game.player.camera.global_basis.z
+	reload_from_disk()
+	check(game.player.camera.global_basis.z.is_equal_approx(view) and is_zero_approx(game.player.camera.rotation.y), "old camera yaw is folded into movement without losing the view")
+	game.player.position = Vector3(0,.05,18)
+	game.player.face_direction(Vector3.BACK)
+	Input.action_press("forward")
+	for frame in 90:
+		await physics_frame
+		if game.player.position.z > 21.4:
+			break
+	Input.action_release("forward")
+	check(game.player.position.z > 21.4, "walk between friends from the spawn to the family doors")
+	check(game.interaction_prompt() == game.localize("leave_lane"), "blue doors offer a way home mid-mission")
+	game.interact()
+	await process_frame
+	await physics_frame
+	check(game.story_mode and not game.player.gun_drawn and game.player.position.x > 18, "night shortcut returns unarmed to the family gate")
+	reload_from_disk()
+	if game.story_mode:
+		game.player.face_direction(Vector3.RIGHT)
+		await physics_frame
+		await physics_frame
+		game.interact()
+		await process_frame
+		await physics_frame
+	check(not game.story_mode and game.relays_online == 1 and game.guards_defeated == 1 and game.player.ammo == 5 and game.player.health == 64, "returning through the gate after a reload preserves the fight")
 	game.finish(false)
 	game.hud.start_button.pressed.emit()
 	check(game.active and game.player.health == 64 and game.relays_online == 1, "retry uses the living save")
